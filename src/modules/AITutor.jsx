@@ -2,6 +2,7 @@ import { useState, useContext, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { AppContext } from '../App'
 import { callAIRaw, hasAPIKeys, getConfiguredProvider } from '../utils/ai'
+import { buildNotesPrompt, formatSource, hasNotes, readCitations, searchNotes } from '../rag'
 import {
   Send,
   Bot,
@@ -13,6 +14,7 @@ import {
   Copy,
   Check,
   RefreshCw,
+  NotebookText,
 } from 'lucide-react'
 
 // Sample conversation starters
@@ -27,8 +29,19 @@ const conversationStarters = [
   "What are Python decorators and when should I use them?",
 ]
 
+const NOT_IN_NOTES =
+  "I couldn't find anything about this in your notes. Try different words, add more notes, or turn off \"Use my notes\" to ask me directly."
+
+const answerFromNotes = async (question, level) => {
+  const sources = await searchNotes(question)
+  if (!sources.length) return { content: NOT_IN_NOTES }
+  const { system, user } = buildNotesPrompt(question, sources, level)
+  const answer = readCitations(await callAIRaw(system, user, 2048), sources)
+  return { content: answer.text, sources: answer.sources }
+}
+
 export default function AITutor() {
-  const { settings } = useContext(AppContext)
+  const { settings, updateSettings } = useContext(AppContext)
   const [messages, setMessages] = useState(() => {
     try {
       const saved = localStorage.getItem('pyai_tutor_messages')
@@ -41,6 +54,7 @@ export default function AITutor() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [copiedId, setCopiedId] = useState(null)
+  const [notesReady, setNotesReady] = useState(false)
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -48,6 +62,12 @@ export default function AITutor() {
   useEffect(() => {
     localStorage.setItem('pyai_tutor_messages', JSON.stringify(messages))
   }, [messages])
+
+  useEffect(() => {
+    hasNotes().then(setNotesReady).catch(() => setNotesReady(false))
+  }, [])
+
+  const useNotes = settings.useNotes && notesReady
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
@@ -93,12 +113,14 @@ Guidelines:
 Remember: You're helping someone become an expert in AI/ML and Python development.`
 
     try {
-      const response = await callAIRaw(systemPrompt, messageText.trim(), 2048)
-      
+      const answer = useNotes
+        ? await answerFromNotes(messageText.trim(), settings.level)
+        : { content: await callAIRaw(systemPrompt, messageText.trim(), 2048) }
+
       const assistantMessage = {
         id: Date.now(),
         role: 'assistant',
-        content: response,
+        ...answer,
         timestamp: new Date().toISOString(),
       }
 
@@ -254,6 +276,13 @@ Remember: You're helping someone become an expert in AI/ML and Python developmen
         </div>
       )}
 
+      {error && error !== 'NO_API_KEY' && (
+        <div role="alert" className="card p-4 border-red-300 dark:border-red-800 mb-6 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+          <p className="text-sm text-gray-700 dark:text-gray-300">{error}</p>
+        </div>
+      )}
+
       {/* Chat Area */}
       <div className="flex-1 card overflow-hidden flex flex-col">
         {/* Messages */}
@@ -323,6 +352,20 @@ Remember: You're helping someone become an expert in AI/ML and Python developmen
                         }
                       </div>
                     </div>
+
+                    {message.sources?.length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">From your notes</p>
+                        {message.sources.map((source) => (
+                          <details key={source.number} className="text-xs rounded-lg bg-gray-50 dark:bg-gray-900 px-3 py-2">
+                            <summary className="cursor-pointer text-primary-600 dark:text-primary-400 break-words">
+                              [{source.number}] {formatSource(source)}
+                            </summary>
+                            <p className="mt-2 whitespace-pre-wrap text-gray-600 dark:text-gray-300">{source.text}</p>
+                          </details>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Message Actions */}
                     {message.role === 'assistant' && (
@@ -407,9 +450,27 @@ Remember: You're helping someone become an expert in AI/ML and Python developmen
               )}
             </button>
           </div>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
-            Press Enter to send, Shift+Enter for new line
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+            <p className="text-xs text-gray-400 dark:text-gray-500">
+              Press Enter to send, Shift+Enter for new line
+            </p>
+            {notesReady ? (
+              <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useNotes}
+                  onChange={(e) => updateSettings({ useNotes: e.target.checked })}
+                  className="w-4 h-4 accent-primary-600"
+                />
+                Use my notes
+              </label>
+            ) : (
+              <Link to="/notes" className="flex items-center gap-1 text-sm text-primary-600 dark:text-primary-400 hover:underline">
+                <NotebookText className="w-4 h-4" />
+                Add notes to get answers from them
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </div>

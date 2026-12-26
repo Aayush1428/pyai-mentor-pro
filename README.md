@@ -16,7 +16,8 @@ A comprehensive AI-powered learning platform for mastering Python, Data Science,
 - **🔗 Learning Resources** - Hand-picked articles, videos, visualizers and practice problems for every topic, DSA category and ML model
 - **🧮 DSA Problem Bank** - Data structures & algorithms practice across 10 categories
 - **🤖 ML Model Explorer** - 25+ ML models with interactive explanations
-- **🎓 AI Tutor** - Chat with an AI tutor for personalized help
+- **🗒️ My Notes** - Upload PDFs, PowerPoint files, images and text, and search them by meaning
+- **🎓 AI Tutor** - Chat with an AI tutor, or get answers from your own notes with sources (RAG)
 - **📝 Practice Questions** - MCQ, coding, conceptual, and true/false questions
 - **⚡ Flashcards** - SM-2 spaced repetition for long-term retention
 - **💼 Interview Prep** - Mock interviews with AI feedback
@@ -81,6 +82,19 @@ To replace a saved key, paste the new one into the empty field; leaving the fiel
 empty tests the saved key. Keys are stored in this browser's local storage, so use
 a trusted device and do not share your key.
 
+## 🔎 How answers from your notes work (RAG)
+
+1. **Extract** - text is read in the browser from PDF, `.pptx`, image, text and Markdown files. Scanned pages and pictures go through OCR (Tesseract, English).
+2. **Chunk** - each page or slide is split into overlapping passages of up to 110 words.
+3. **Embed** - all-MiniLM-L6-v2 (8-bit, served from `public/models`) turns passages into vectors with ONNX Runtime Web.
+4. **Store** - passages and vectors are kept in IndexedDB, in this browser only.
+5. **Retrieve** - a question is matched by meaning (cosine similarity) and by keywords (BM25), and the two rankings are merged.
+6. **Generate** - the top 5 passages go to Groq with the question. Answers cite their sources, and unrelated questions are refused.
+
+Run `npm run eval:rag` to measure how often search finds the right passage. On the small
+built-in set of 18 held-out questions over 30 passages, the right passage is first for 15
+and in the top 5 for 17.
+
 ## 🌐 Deploy to Vercel
 
 ### Option 1: One-Click Deploy
@@ -137,6 +151,7 @@ pyai-mentor-pro/
 │   │   ├── ConceptLibrary.jsx
 │   │   ├── DSAProblemBank.jsx
 │   │   ├── MLModelExplorer.jsx
+│   │   ├── MyNotes.jsx
 │   │   ├── AITutor.jsx
 │   │   ├── PracticeQuestions.jsx
 │   │   ├── Flashcards.jsx
@@ -145,6 +160,7 @@ pyai-mentor-pro/
 │   │   ├── CheatSheets.jsx
 │   │   ├── CodePlayground.jsx
 │   │   └── Settings.jsx
+│   ├── rag/               # Text extraction, embeddings and search for My Notes
 │   ├── utils/
 │   │   └── ai.js          # AI API utilities
 │   ├── App.jsx            # Main app component
@@ -181,7 +197,8 @@ AI-generated content adjusts based on your level.
 - **Icons**: Lucide React
 - **AI Providers**: Groq (GPT-OSS 120B)
 - **Deployment**: Vercel (serverless functions)
-- **Storage**: localStorage (no database required)
+- **Search**: ONNX Runtime Web with all-MiniLM-L6-v2, PDF.js, Tesseract.js
+- **Storage**: localStorage and IndexedDB (no database required)
 
 ## 📊 Data Storage
 

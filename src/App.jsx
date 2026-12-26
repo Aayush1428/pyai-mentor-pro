@@ -9,6 +9,7 @@ import MLModelExplorer from './modules/MLModelExplorer'
 import CaseStudies from './modules/CaseStudies'
 import CheatSheets from './modules/CheatSheets'
 import AITutor from './modules/AITutor'
+import MyNotes from './modules/MyNotes'
 import PracticeQuestions from './modules/PracticeQuestions'
 import Flashcards from './modules/Flashcards'
 import InterviewPrep from './modules/InterviewPrep'
@@ -23,6 +24,7 @@ export const AppContext = createContext()
 const defaultSettings = {
   groqKey: '',
   groqBackupKey: '',
+  useNotes: false,
   level: 'beginner',
   track: 'all',
   theme: 'dark',
@@ -119,6 +121,7 @@ function App() {
             <Route path="ml-models" element={<MLModelExplorer />} />
             <Route path="case-studies" element={<CaseStudies />} />
             <Route path="cheat-sheets" element={<CheatSheets />} />
+            <Route path="notes" element={<MyNotes />} />
             <Route path="ai-tutor" element={<AITutor />} />
             <Route path="practice" element={<PracticeQuestions />} />
             <Route path="flashcards" element={<Flashcards />} />
