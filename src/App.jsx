@@ -22,8 +22,7 @@ export const AppContext = createContext()
 // Default settings
 const defaultSettings = {
   groqKey: '',
-  deepseekKey: '',
-  preferredProvider: 'groq',
+  groqBackupKey: '',
   level: 'beginner',
   track: 'all',
   theme: 'dark',
@@ -34,7 +33,11 @@ const defaultSettings = {
 const loadSettings = () => {
   try {
     const saved = localStorage.getItem('pyai_settings')
-    return saved ? { ...defaultSettings, ...JSON.parse(saved) } : defaultSettings
+    const settings = { ...defaultSettings, ...(saved ? JSON.parse(saved) : {}) }
+    // Remove settings left over from the discontinued DeepSeek option
+    delete settings.deepseekKey
+    delete settings.preferredProvider
+    return settings
   } catch {
     return defaultSettings
   }

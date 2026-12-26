@@ -244,7 +244,7 @@ Remember: You're helping someone become an expert in AI/ML and Python developmen
                 API Key Required
               </p>
               <p className="text-yellow-700 dark:text-yellow-300 text-sm mt-1">
-                Configure your Groq or DeepSeek API key to start chatting with the AI tutor.
+                Configure your Groq API key to start chatting with the AI tutor.
               </p>
               <Link to="/settings" className="inline-block mt-2 text-sm text-primary-600 dark:text-primary-400 hover:underline">
                 Go to Settings →

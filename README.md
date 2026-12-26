@@ -13,6 +13,7 @@ A comprehensive AI-powered learning platform for mastering Python, Data Science,
 
 - **📖 Learning Path** - Structured 9-phase curriculum from Python basics to expert-level AI
 - **📚 Concept Library** - AI-generated lessons with code examples and explanations
+- **🔗 Learning Resources** - Hand-picked articles, videos, visualizers and practice problems for every topic, DSA category and ML model
 - **🧮 DSA Problem Bank** - Data structures & algorithms practice across 10 categories
 - **🤖 ML Model Explorer** - 25+ ML models with interactive explanations
 - **🎓 AI Tutor** - Chat with an AI tutor for personalized help
@@ -63,12 +64,9 @@ npm install
 4. Click **Create API Key**
 5. Copy your key (starts with `gsk_`)
 
-#### DeepSeek API (Optional Fallback)
-
-1. Go to [platform.deepseek.com](https://platform.deepseek.com)
-2. Sign up or log in
-3. Navigate to **API Keys**
-4. Create a new key (starts with `sk-`)
+You can also add a second Groq key as an optional backup. It is used when a request
+with the main key fails. Groq rate limits apply per organization, so a backup key only
+helps with rate limits if it belongs to a different organization.
 
 ### 3. Run Locally
 
@@ -77,6 +75,11 @@ npm run dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173) and configure your API key in Settings.
+
+In Settings, paste the complete key and select **Test**, then **Save API Keys**.
+To replace a saved key, paste the new one into the empty field; leaving the field
+empty tests the saved key. Keys are stored in this browser's local storage, so use
+a trusted device and do not share your key.
 
 ## 🌐 Deploy to Vercel
 
@@ -111,7 +114,6 @@ In Vercel dashboard → Project → Settings → Environment Variables:
 | Variable | Value | Description |
 |----------|-------|-------------|
 | `GROQ_API_KEY` | `gsk_...` | Server-side Groq key (optional) |
-| `DEEPSEEK_API_KEY` | `sk-...` | Server-side DeepSeek key (optional) |
 
 > **Note:** API keys can be configured per-user in the Settings page. Server-side keys are optional and used as defaults.
 
@@ -120,13 +122,15 @@ In Vercel dashboard → Project → Settings → Environment Variables:
 ```
 pyai-mentor-pro/
 ├── api/                    # Vercel serverless functions
-│   ├── groq.js            # Groq API proxy
-│   └── deepseek.js        # DeepSeek API proxy
+│   └── groq.js            # Groq API proxy
 ├── src/
 │   ├── components/        # Shared components
+│   │   ├── ResourcesPanel.jsx  # Links, videos and practice for a topic
+│   │   ├── TopicResources.jsx
 │   │   └── Layout.jsx     # App layout with sidebar
 │   ├── data/
-│   │   └── curriculum.js  # Learning curriculum data
+│   │   ├── curriculum.js  # Learning curriculum data
+│   │   └── resources.js   # Curated learning links
 │   ├── modules/           # Feature modules
 │   │   ├── Dashboard.jsx
 │   │   ├── LearningPath.jsx
@@ -175,7 +179,7 @@ AI-generated content adjusts based on your level.
 - **Styling**: Tailwind CSS 3
 - **Charts**: Recharts
 - **Icons**: Lucide React
-- **AI Providers**: Groq (Llama 3.3 70B), DeepSeek
+- **AI Providers**: Groq (GPT-OSS 120B)
 - **Deployment**: Vercel (serverless functions)
 - **Storage**: localStorage (no database required)
 
@@ -206,7 +210,6 @@ MIT License - feel free to use this project for learning and personal use.
 ## 🙏 Acknowledgments
 
 - [Groq](https://groq.com) for fast AI inference
-- [DeepSeek](https://deepseek.com) for powerful language models
 - [Tailwind CSS](https://tailwindcss.com) for styling
 - [Lucide](https://lucide.dev) for beautiful icons
 

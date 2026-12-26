@@ -2,6 +2,7 @@ import { useState, useContext } from 'react'
 import { AppContext } from '../App'
 import { mlModelCategories } from '../data/curriculum'
 import { getCachedContent, hasAPIKeys } from '../utils/ai'
+import ResourcesPanel from '../components/ResourcesPanel'
 import {
   Brain,
   TrendingUp,
@@ -295,7 +296,7 @@ Return a JSON object with this exact structure:
                   </h3>
                   <p className="text-gray-600 dark:text-gray-400 mb-4">
                     {error === 'NO_API_KEY'
-                      ? 'Please configure your Groq or DeepSeek API key in Settings.'
+                      ? 'Please configure your Groq API key in Settings.'
                       : error}
                   </p>
                   {error === 'NO_API_KEY' && (
@@ -521,6 +522,10 @@ Return a JSON object with this exact structure:
                 </div>
               )}
             </div>
+          )}
+
+          {selectedModel && (
+            <ResourcesPanel modelId={selectedModel.id} title={`Learn ${selectedModel.name} from the best sources`} />
           )}
 
           {/* Empty State */}

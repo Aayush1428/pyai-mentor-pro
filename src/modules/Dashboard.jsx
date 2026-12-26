@@ -70,7 +70,7 @@ export default function Dashboard() {
           </p>
 
           {/* API Key Warning */}
-          {!settings.groqKey && !settings.deepseekKey && (
+          {!settings.groqKey && !settings.groqBackupKey && (
             <Link
               to="/settings"
               className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-yellow-500/20 border border-yellow-300/30 rounded-lg text-yellow-100 hover:bg-yellow-500/30 transition-colors"

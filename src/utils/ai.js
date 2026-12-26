@@ -1,9 +1,9 @@
 // AI Utility Functions for PyAI Mentor Pro
 
 const GROQ_ENDPOINT = '/api/groq';
-const DEEPSEEK_ENDPOINT = '/api/deepseek';
-const GROQ_MODEL = 'llama-3.3-70b-versatile';
-const DEEPSEEK_MODEL = 'deepseek-chat';
+const GROQ_MODEL = 'openai/gpt-oss-120b';
+// The model's hidden reasoning counts toward the completion limit, so leave room for it
+const REASONING_TOKENS = 1024;
 
 // System prompt suffix for enforcing proper responses
 const SYSTEM_PROMPT_SUFFIX = `
@@ -74,8 +74,24 @@ const parseJSONResponse = (text) => {
   throw new Error('Failed to parse JSON response');
 };
 
+const RAW_PROMPT_SUFFIX = `
+
+Provide helpful, accurate, and detailed responses. Format code examples properly with markdown code blocks.`;
+
+// Main key first, then the optional backup key
+const getGroqKeys = () => {
+  const { groqKey, groqBackupKey } = getSettings();
+  return [...new Set([groqKey, groqBackupKey].filter(Boolean))];
+};
+
+const getErrorMessage = async (response) => {
+  const error = await response.json().catch(() => ({}));
+  const message = typeof error.error === 'string' ? error.error : error.error?.message || error.message;
+  return message ? `${message} (HTTP ${response.status})` : `Groq request failed (HTTP ${response.status})`;
+};
+
 // Call Groq API
-const callGroq = async (systemPrompt, userMessage, maxTokens, apiKey) => {
+const callGroq = async (body, apiKey) => {
   const response = await fetch(GROQ_ENDPOINT, {
     method: 'POST',
     headers: {
@@ -84,158 +100,55 @@ const callGroq = async (systemPrompt, userMessage, maxTokens, apiKey) => {
     },
     body: JSON.stringify({
       model: GROQ_MODEL,
-      messages: [
-        { role: 'system', content: systemPrompt + SYSTEM_PROMPT_SUFFIX },
-        { role: 'user', content: userMessage },
-      ],
-      max_tokens: maxTokens,
-      temperature: 0.7,
+      reasoning_effort: 'low',
+      include_reasoning: false,
+      ...body,
     }),
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.error?.message || `Groq API error: ${response.status}`);
+    throw new Error(await getErrorMessage(response));
   }
 
   const data = await response.json();
   return data.choices[0]?.message?.content || '';
 };
 
-// Call DeepSeek API
-const callDeepseek = async (systemPrompt, userMessage, maxTokens, apiKey) => {
-  const response = await fetch(DEEPSEEK_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: DEEPSEEK_MODEL,
-      messages: [
-        { role: 'system', content: systemPrompt + SYSTEM_PROMPT_SUFFIX },
-        { role: 'user', content: userMessage },
-      ],
-      max_tokens: maxTokens,
-      temperature: 0.7,
-    }),
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.error?.message || `DeepSeek API error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  return data.choices[0]?.message?.content || '';
-};
-
-// Main AI call function with fallback
-export const callAI = async (systemPrompt, userMessage, maxTokens = 2048) => {
-  const settings = getSettings();
-  const { groqKey, deepseekKey, preferredProvider } = settings;
-
-  // Check if any API key is available
-  if (!groqKey && !deepseekKey) {
+// Try each configured key in order until one returns a usable response
+const callWithFallback = async (systemPrompt, userMessage, maxTokens, parse) => {
+  const keys = getGroqKeys();
+  if (keys.length === 0) {
     throw new Error('NO_API_KEY');
   }
 
-  const providers = {
-    groq: { key: groqKey, call: callGroq },
-    deepseek: { key: deepseekKey, call: callDeepseek },
+  const body = {
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userMessage },
+    ],
+    max_completion_tokens: maxTokens + REASONING_TOKENS,
+    temperature: 0.7,
   };
 
-  // Determine order of providers to try
-  const primary = preferredProvider || 'groq';
-  const secondary = primary === 'groq' ? 'deepseek' : 'groq';
-  const order = [primary, secondary];
-
   let lastError;
-
-  for (const providerName of order) {
-    const provider = providers[providerName];
-    
-    if (!provider.key) {
-      continue;
-    }
-
+  for (const key of keys) {
     try {
-      const response = await provider.call(systemPrompt, userMessage, maxTokens, provider.key);
-      return parseJSONResponse(response);
+      return parse(await callGroq(body, key));
     } catch (error) {
       lastError = error;
-      console.warn(`${providerName} API failed:`, error.message);
-      // Continue to try next provider
+      console.warn('Groq API failed:', error.message);
     }
   }
-
-  throw lastError || new Error('All AI providers failed');
+  throw lastError;
 };
+
+// Main AI call function, returns parsed JSON
+export const callAI = (systemPrompt, userMessage, maxTokens = 2048) =>
+  callWithFallback(systemPrompt + SYSTEM_PROMPT_SUFFIX, userMessage, maxTokens, parseJSONResponse);
 
 // Call AI without JSON parsing (for chat responses)
-export const callAIRaw = async (systemPrompt, userMessage, maxTokens = 2048) => {
-  const settings = getSettings();
-  const { groqKey, deepseekKey, preferredProvider } = settings;
-
-  if (!groqKey && !deepseekKey) {
-    throw new Error('NO_API_KEY');
-  }
-
-  const providers = {
-    groq: { key: groqKey, call: callGroq },
-    deepseek: { key: deepseekKey, call: callDeepseek },
-  };
-
-  const primary = preferredProvider || 'groq';
-  const secondary = primary === 'groq' ? 'deepseek' : 'groq';
-  const order = [primary, secondary];
-
-  let lastError;
-
-  for (const providerName of order) {
-    const provider = providers[providerName];
-    
-    if (!provider.key) {
-      continue;
-    }
-
-    try {
-      // Call without the JSON enforcement suffix for raw chat
-      const rawSystemPrompt = systemPrompt + `
-
-Provide helpful, accurate, and detailed responses. Format code examples properly with markdown code blocks.`;
-      
-      const response = await fetch(providerName === 'groq' ? GROQ_ENDPOINT : DEEPSEEK_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${provider.key}`,
-        },
-        body: JSON.stringify({
-          model: providerName === 'groq' ? GROQ_MODEL : DEEPSEEK_MODEL,
-          messages: [
-            { role: 'system', content: rawSystemPrompt },
-            { role: 'user', content: userMessage },
-          ],
-          max_tokens: maxTokens,
-          temperature: 0.7,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      return data.choices[0]?.message?.content || '';
-    } catch (error) {
-      lastError = error;
-      console.warn(`${providerName} API failed:`, error.message);
-    }
-  }
-
-  throw lastError || new Error('All AI providers failed');
-};
+export const callAIRaw = (systemPrompt, userMessage, maxTokens = 2048) =>
+  callWithFallback(systemPrompt + RAW_PROMPT_SUFFIX, userMessage, maxTokens, (text) => text);
 
 // Get cached content or generate new
 export const getCachedContent = async (cacheKey, systemPrompt, userMessage, maxTokens = 2048) => {
@@ -307,78 +220,24 @@ const clearOldCache = () => {
 // Test Groq connection
 export const testGroqConnection = async (apiKey) => {
   try {
-    const response = await fetch(GROQ_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        messages: [
-          { role: 'user', content: 'Say "Connection successful" in exactly those words.' },
-        ],
-        max_tokens: 20,
-      }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error?.message || `HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-    const content = data.choices[0]?.message?.content || '';
-    return { success: true, message: content };
-  } catch (error) {
-    return { success: false, message: error.message };
-  }
-};
-
-// Test DeepSeek connection
-export const testDeepseekConnection = async (apiKey) => {
-  try {
-    const response = await fetch(DEEPSEEK_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: DEEPSEEK_MODEL,
-        messages: [
-          { role: 'user', content: 'Say "Connection successful" in exactly those words.' },
-        ],
-        max_tokens: 20,
-      }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error?.message || `HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-    const content = data.choices[0]?.message?.content || '';
-    return { success: true, message: content };
+    const message = await callGroq({
+      messages: [
+        { role: 'user', content: 'Say "Connection successful" in exactly those words.' },
+      ],
+      max_completion_tokens: 200,
+    }, apiKey);
+    return { success: true, message };
   } catch (error) {
     return { success: false, message: error.message };
   }
 };
 
 // Check if API keys are configured
-export const hasAPIKeys = () => {
-  const settings = getSettings();
-  return !!(settings.groqKey || settings.deepseekKey);
-};
+export const hasAPIKeys = () => getGroqKeys().length > 0;
 
 // Get configured provider name
 export const getConfiguredProvider = () => {
-  const settings = getSettings();
-  if (settings.groqKey && settings.deepseekKey) {
-    return settings.preferredProvider === 'deepseek' ? 'DeepSeek (with Groq fallback)' : 'Groq (with DeepSeek fallback)';
-  }
-  if (settings.groqKey) return 'Groq';
-  if (settings.deepseekKey) return 'DeepSeek';
-  return 'Not configured';
+  const count = getGroqKeys().length;
+  if (count === 0) return 'Not configured';
+  return count > 1 ? 'Groq (with backup key)' : 'Groq';
 };

@@ -2,6 +2,7 @@ import { useState, useContext } from 'react'
 import { AppContext } from '../App'
 import { dsaCategories, difficultyLevels } from '../data/curriculum'
 import { getCachedContent, hasAPIKeys } from '../utils/ai'
+import ResourcesPanel from '../components/ResourcesPanel'
 import {
   Code,
   Play,
@@ -221,7 +222,7 @@ Return a JSON object with this exact structure:
               </h3>
               <p className="text-gray-600 dark:text-gray-400 mb-4">
                 {error === 'NO_API_KEY'
-                  ? 'Please configure your Groq or DeepSeek API key in Settings to generate problems.'
+                  ? 'Please configure your Groq API key in Settings to generate problems.'
                   : error}
               </p>
               {error === 'NO_API_KEY' && (
@@ -466,6 +467,11 @@ Return a JSON object with this exact structure:
           </p>
         </div>
       )}
+
+      <ResourcesPanel
+        dsaCategoryId={selectedCategory}
+        title={`${dsaCategories.find(c => c.id === selectedCategory)?.name}: learn & practice on real platforms`}
+      />
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
 import { curriculum, getPhaseById, getTopicById } from '../data/curriculum'
 import { getCachedContent, clearCachedContent, hasAPIKeys } from '../utils/ai'
+import ResourcesPanel from '../components/ResourcesPanel'
 import {
   BookOpen,
   Code,
@@ -16,6 +17,7 @@ import {
   Check,
   AlertCircle,
   ArrowLeft,
+  Library,
   Loader2,
 } from 'lucide-react'
 
@@ -277,6 +279,13 @@ Return a JSON object with this exact structure:
               <p className="text-white/90">{topic.description}</p>
             </div>
             <div className="flex items-center gap-2">
+              <a
+                href="#resources"
+                className="p-2 bg-white/20 rounded-lg hover:bg-white/30 transition-colors text-white"
+                title="Jump to links & practice"
+              >
+                <Library className="w-5 h-5" />
+              </a>
               <button
                 onClick={handleRefresh}
                 disabled={loading}
@@ -323,7 +332,7 @@ Return a JSON object with this exact structure:
               </h3>
               <p className="text-gray-600 dark:text-gray-400 mb-4">
                 {error === 'NO_API_KEY'
-                  ? 'Please configure your Groq or DeepSeek API key in Settings to generate AI content.'
+                  ? 'Please configure your Groq API key in Settings to generate AI content.'
                   : error}
               </p>
               {error === 'NO_API_KEY' ? (
@@ -510,51 +519,55 @@ Return a JSON object with this exact structure:
               </p>
             </div>
           )}
-
-          {/* Navigation & Actions */}
-          <div className="flex items-center justify-between pt-6 border-t border-gray-200 dark:border-gray-700">
-            <button
-              onClick={() => navigateToTopic('prev')}
-              disabled={!phase || phase.topics.findIndex(t => t.id === selectedTopic) === 0}
-              className="btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              Previous
-            </button>
-
-            <button
-              onClick={markAsComplete}
-              disabled={progress[selectedTopic] === 'completed'}
-              className={`btn flex items-center gap-2 ${
-                progress[selectedTopic] === 'completed'
-                  ? 'bg-green-600 text-white cursor-default'
-                  : 'btn-primary'
-              }`}
-            >
-              {progress[selectedTopic] === 'completed' ? (
-                <>
-                  <CheckCircle className="w-4 h-4" />
-                  Completed
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="w-4 h-4" />
-                  Mark as Complete
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={() => navigateToTopic('next')}
-              disabled={!phase || phase.topics.findIndex(t => t.id === selectedTopic) === phase.topics.length - 1}
-              className="btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Next
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       )}
+
+      {topic && (
+        <ResourcesPanel key={topic.id} topicId={topic.id} title="Learn & practice on the best platforms" />
+      )}
+
+      {/* Navigation & Actions */}
+      <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+        <button
+          onClick={() => navigateToTopic('prev')}
+          disabled={!phase || phase.topics.findIndex(t => t.id === selectedTopic) === 0}
+          className="btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          Previous
+        </button>
+
+        <button
+          onClick={markAsComplete}
+          disabled={progress[selectedTopic] === 'completed'}
+          className={`btn flex items-center gap-2 ${
+            progress[selectedTopic] === 'completed'
+              ? 'bg-green-600 text-white cursor-default'
+              : 'btn-primary'
+          }`}
+        >
+          {progress[selectedTopic] === 'completed' ? (
+            <>
+              <CheckCircle className="w-4 h-4" />
+              Completed
+            </>
+          ) : (
+            <>
+              <CheckCircle className="w-4 h-4" />
+              Mark as Complete
+            </>
+          )}
+        </button>
+
+        <button
+          onClick={() => navigateToTopic('next')}
+          disabled={!phase || phase.topics.findIndex(t => t.id === selectedTopic) === phase.topics.length - 1}
+          className="btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Next
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   )
 }

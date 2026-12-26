@@ -2,6 +2,7 @@ import { useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AppContext } from '../App'
 import { curriculum } from '../data/curriculum'
+import ResourcesPanel from '../components/ResourcesPanel'
 import {
   CheckCircle,
   Circle,
@@ -10,12 +11,14 @@ import {
   ChevronRight,
   Lock,
   ArrowRight,
+  Library,
   Sparkles,
 } from 'lucide-react'
 
 export default function LearningPath() {
   const { progress } = useContext(AppContext)
   const [expandedPhases, setExpandedPhases] = useState(new Set([curriculum.phases[0].id]))
+  const [openResources, setOpenResources] = useState(null)
 
   const togglePhase = (phaseId) => {
     setExpandedPhases(prev => {
@@ -191,62 +194,85 @@ export default function LearningPath() {
                     {phase.topics.map((topic) => {
                       const status = getTopicStatus(topic.id)
                       
+                      const showResources = openResources === topic.id
+
                       return (
-                        <Link
-                          key={topic.id}
-                          to={`/concepts/${phase.id}/${topic.id}`}
-                          className="flex items-center gap-4 p-4 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
-                        >
-                          {/* Status Icon */}
-                          <div className="flex-shrink-0">
-                            {status === 'completed' ? (
-                              <CheckCircle className="w-6 h-6 text-green-500" />
-                            ) : status === 'in-progress' ? (
-                              <div className="w-6 h-6 rounded-full border-2 border-primary-500 flex items-center justify-center">
-                                <div className="w-2 h-2 rounded-full bg-primary-500" />
+                        <div key={topic.id}>
+                          <Link
+                            to={`/concepts/${phase.id}/${topic.id}`}
+                            className="flex items-center gap-4 p-4 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
+                          >
+                            {/* Status Icon */}
+                            <div className="flex-shrink-0">
+                              {status === 'completed' ? (
+                                <CheckCircle className="w-6 h-6 text-green-500" />
+                              ) : status === 'in-progress' ? (
+                                <div className="w-6 h-6 rounded-full border-2 border-primary-500 flex items-center justify-center">
+                                  <div className="w-2 h-2 rounded-full bg-primary-500" />
+                                </div>
+                              ) : (
+                                <Circle className="w-6 h-6 text-gray-300 dark:text-gray-600" />
+                              )}
+                            </div>
+
+                            {/* Topic Info */}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <h4 className={`font-medium ${
+                                  status === 'completed'
+                                    ? 'text-gray-500 dark:text-gray-400 line-through'
+                                    : 'text-gray-900 dark:text-white'
+                                }`}>
+                                  {topic.title}
+                                </h4>
+                                {status === 'in-progress' && (
+                                  <span className="badge-warning">In Progress</span>
+                                )}
                               </div>
-                            ) : (
-                              <Circle className="w-6 h-6 text-gray-300 dark:text-gray-600" />
+                              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                                {topic.description}
+                              </p>
+                              {/* Subtopics preview */}
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {topic.subtopics.slice(0, 4).map((sub, i) => (
+                                  <span
+                                    key={i}
+                                    className="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-400"
+                                  >
+                                    {sub}
+                                  </span>
+                                ))}
+                                {topic.subtopics.length > 4 && (
+                                  <span className="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-400">
+                                    +{topic.subtopics.length - 4} more
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-primary-500 group-hover:translate-x-1 transition-all" />
+                          </Link>
+                          <div className="pl-14 pr-4 pb-2">
+                            <button
+                              onClick={() => setOpenResources(showResources ? null : topic.id)}
+                              aria-expanded={showResources}
+                              className="flex items-center gap-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline"
+                            >
+                              <Library className="w-4 h-4" />
+                              Links, videos & practice
+                              {showResources ? (
+                                <ChevronDown className="w-4 h-4" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4" />
+                              )}
+                            </button>
+                            {showResources && (
+                              <div className="mt-4 mb-2">
+                                <ResourcesPanel topicId={topic.id} />
+                              </div>
                             )}
                           </div>
-
-                          {/* Topic Info */}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h4 className={`font-medium ${
-                                status === 'completed'
-                                  ? 'text-gray-500 dark:text-gray-400 line-through'
-                                  : 'text-gray-900 dark:text-white'
-                              }`}>
-                                {topic.title}
-                              </h4>
-                              {status === 'in-progress' && (
-                                <span className="badge-warning">In Progress</span>
-                              )}
-                            </div>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                              {topic.description}
-                            </p>
-                            {/* Subtopics preview */}
-                            <div className="flex flex-wrap gap-1 mt-2">
-                              {topic.subtopics.slice(0, 4).map((sub, i) => (
-                                <span
-                                  key={i}
-                                  className="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-400"
-                                >
-                                  {sub}
-                                </span>
-                              ))}
-                              {topic.subtopics.length > 4 && (
-                                <span className="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-400">
-                                  +{topic.subtopics.length - 4} more
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-primary-500 group-hover:translate-x-1 transition-all" />
-                        </Link>
+                        </div>
                       )
                     })}
                   </div>

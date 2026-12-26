@@ -1,13 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Local dev API proxy: handles /api/groq and /api/deepseek the same way the
-// Vercel serverless functions in /api do, so the app works with `npm run dev`
+// Local dev API proxy: handles /api/groq the same way the
+// Vercel serverless function in /api does, so the app works with `npm run dev`
 // without needing a separate server on port 3001 (or `vercel dev`).
 const apiDevServer = () => {
   const upstreams = {
     '/api/groq': 'https://api.groq.com/openai/v1/chat/completions',
-    '/api/deepseek': 'https://api.deepseek.com/chat/completions',
   }
 
   return {

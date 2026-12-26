@@ -1,6 +1,6 @@
 import { useState, useContext, useEffect } from 'react'
 import { AppContext } from '../App'
-import { testGroqConnection, testDeepseekConnection } from '../utils/ai'
+import { testGroqConnection } from '../utils/ai'
 import {
   Settings as SettingsIcon,
   Key,
@@ -25,28 +25,86 @@ const levels = [
   { id: 'advanced', name: 'Advanced', description: 'Experienced developer' },
 ]
 
+function GroqKeyField({ id, label, value, onChange, savedKey }) {
+  const [testing, setTesting] = useState(false)
+  const [status, setStatus] = useState(null)
+
+  const handleTest = async () => {
+    const keyToTest = (value || savedKey || '').trim()
+    if (!keyToTest) {
+      setStatus({ success: false, message: 'No API key provided' })
+      return
+    }
+
+    setTesting(true)
+    setStatus(null)
+    const result = await testGroqConnection(keyToTest)
+    setStatus(result.success ? { success: true, message: 'Connection successful!' } : result)
+    setTesting(false)
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label htmlFor={id} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          {label}
+        </label>
+        <a
+          href="https://console.groq.com/keys"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1"
+        >
+          Get API Key
+          <ExternalLink className="w-3 h-3" />
+        </a>
+      </div>
+      <div className="flex gap-3">
+        <input
+          id={id}
+          type="password"
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value)
+            setStatus(null)
+          }}
+          disabled={testing}
+          placeholder={savedKey ? 'Key saved — enter a new key to replace it' : 'gsk_...'}
+          className="input flex-1"
+        />
+        <button
+          onClick={handleTest}
+          disabled={testing}
+          className="btn-secondary flex items-center gap-2"
+        >
+          {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Test'}
+        </button>
+      </div>
+      {status && (
+        <div className={`mt-2 flex items-center gap-2 text-sm ${
+          status.success ? 'text-green-600' : 'text-red-600'
+        }`}>
+          {status.success ? (
+            <CheckCircle className="w-4 h-4" />
+          ) : (
+            <XCircle className="w-4 h-4" />
+          )}
+          {status.message}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function Settings() {
   const { settings, updateSettings, progress, resetProgress } = useContext(AppContext)
   const [groqKey, setGroqKey] = useState('')
-  const [deepseekKey, setDeepseekKey] = useState('')
-  const [testingGroq, setTestingGroq] = useState(false)
-  const [testingDeepseek, setTestingDeepseek] = useState(false)
-  const [groqStatus, setGroqStatus] = useState(null)
-  const [deepseekStatus, setDeepseekStatus] = useState(null)
+  const [groqBackupKey, setGroqBackupKey] = useState('')
   const [saved, setSaved] = useState(false)
   const [showResetConfirm, setShowResetConfirm] = useState(false)
   const [storageUsage, setStorageUsage] = useState(0)
 
   useEffect(() => {
-    // Load existing keys (masked)
-    if (settings.groqKey) {
-      setGroqKey('••••••••' + settings.groqKey.slice(-4))
-    }
-    if (settings.deepseekKey) {
-      setDeepseekKey('••••••••' + settings.deepseekKey.slice(-4))
-    }
-    
-    // Calculate storage usage
     calculateStorageUsage()
   }, [settings])
 
@@ -62,66 +120,20 @@ export default function Settings() {
 
   const handleSaveKeys = () => {
     const updates = {}
-    
-    if (groqKey && !groqKey.startsWith('••')) {
-      updates.groqKey = groqKey
+
+    if (groqKey.trim()) {
+      updates.groqKey = groqKey.trim()
+      setGroqKey('')
     }
-    if (deepseekKey && !deepseekKey.startsWith('••')) {
-      updates.deepseekKey = deepseekKey
+    if (groqBackupKey.trim()) {
+      updates.groqBackupKey = groqBackupKey.trim()
+      setGroqBackupKey('')
     }
     
     if (Object.keys(updates).length > 0) {
       updateSettings(updates)
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
-    }
-  }
-
-  const handleTestGroq = async () => {
-    const keyToTest = groqKey.startsWith('••') ? settings.groqKey : groqKey
-    if (!keyToTest) {
-      setGroqStatus({ success: false, message: 'No API key provided' })
-      return
-    }
-
-    setTestingGroq(true)
-    setGroqStatus(null)
-    
-    try {
-      const result = await testGroqConnection(keyToTest)
-      if (result.success) {
-        setGroqStatus({ success: true, message: 'Connection successful!' })
-      } else {
-        setGroqStatus({ success: false, message: result.message || 'Connection failed' })
-      }
-    } catch (err) {
-      setGroqStatus({ success: false, message: err.message || 'Connection failed' })
-    } finally {
-      setTestingGroq(false)
-    }
-  }
-
-  const handleTestDeepseek = async () => {
-    const keyToTest = deepseekKey.startsWith('••') ? settings.deepseekKey : deepseekKey
-    if (!keyToTest) {
-      setDeepseekStatus({ success: false, message: 'No API key provided' })
-      return
-    }
-
-    setTestingDeepseek(true)
-    setDeepseekStatus(null)
-    
-    try {
-      const result = await testDeepseekConnection(keyToTest)
-      if (result.success) {
-        setDeepseekStatus({ success: true, message: 'Connection successful!' })
-      } else {
-        setDeepseekStatus({ success: false, message: result.message || 'Connection failed' })
-      }
-    } catch (err) {
-      setDeepseekStatus({ success: false, message: err.message || 'Connection failed' })
-    } finally {
-      setTestingDeepseek(false)
     }
   }
 
@@ -139,12 +151,6 @@ export default function Settings() {
     } else {
       document.documentElement.classList.remove('dark')
     }
-  }
-
-  const handleProviderChange = (provider) => {
-    updateSettings({ preferredProvider: provider })
-    setSaved(true)
-    setTimeout(() => setSaved(false), 3000)
   }
 
   const clearCache = () => {
@@ -194,136 +200,32 @@ export default function Settings() {
           </h2>
 
           <div className="space-y-6">
-            {/* Groq API */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Groq API Key
-                </label>
-                <a
-                  href="https://console.groq.com/keys"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1"
-                >
-                  Get API Key
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-              <div className="flex gap-3">
-                <input
-                  type="password"
-                  value={groqKey}
-                  onChange={(e) => setGroqKey(e.target.value)}
-                  placeholder="gsk_..."
-                  className="input flex-1"
-                />
-                <button
-                  onClick={handleTestGroq}
-                  disabled={testingGroq}
-                  className="btn-secondary flex items-center gap-2"
-                >
-                  {testingGroq ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    'Test'
-                  )}
-                </button>
-              </div>
-              {groqStatus && (
-                <div className={`mt-2 flex items-center gap-2 text-sm ${
-                  groqStatus.success ? 'text-green-600' : 'text-red-600'
-                }`}>
-                  {groqStatus.success ? (
-                    <CheckCircle className="w-4 h-4" />
-                  ) : (
-                    <XCircle className="w-4 h-4" />
-                  )}
-                  {groqStatus.message}
-                </div>
-              )}
-            </div>
-
-            {/* DeepSeek API */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  DeepSeek API Key (Optional Fallback)
-                </label>
-                <a
-                  href="https://platform.deepseek.com/api_keys"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1"
-                >
-                  Get API Key
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-              <div className="flex gap-3">
-                <input
-                  type="password"
-                  value={deepseekKey}
-                  onChange={(e) => setDeepseekKey(e.target.value)}
-                  placeholder="sk-..."
-                  className="input flex-1"
-                />
-                <button
-                  onClick={handleTestDeepseek}
-                  disabled={testingDeepseek}
-                  className="btn-secondary flex items-center gap-2"
-                >
-                  {testingDeepseek ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    'Test'
-                  )}
-                </button>
-              </div>
-              {deepseekStatus && (
-                <div className={`mt-2 flex items-center gap-2 text-sm ${
-                  deepseekStatus.success ? 'text-green-600' : 'text-red-600'
-                }`}>
-                  {deepseekStatus.success ? (
-                    <CheckCircle className="w-4 h-4" />
-                  ) : (
-                    <XCircle className="w-4 h-4" />
-                  )}
-                  {deepseekStatus.message}
-                </div>
-              )}
-            </div>
-
-            {/* Preferred Provider */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Preferred AI Provider
-              </label>
-              <div className="flex gap-3">
-                {['groq', 'deepseek'].map((provider) => (
-                  <button
-                    key={provider}
-                    onClick={() => handleProviderChange(provider)}
-                    className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all ${
-                      settings.preferredProvider === provider
-                        ? 'bg-primary-600 text-white'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-                    }`}
-                  >
-                    {provider === 'groq' ? 'Groq (Fast)' : 'DeepSeek'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <GroqKeyField
+              id="groq-key"
+              label="Groq API Key"
+              value={groqKey}
+              onChange={setGroqKey}
+              savedKey={settings.groqKey}
+            />
+            <GroqKeyField
+              id="groq-backup-key"
+              label="Backup Groq API Key (Optional)"
+              value={groqBackupKey}
+              onChange={setGroqBackupKey}
+              savedKey={settings.groqBackupKey}
+            />
 
             <button
               onClick={handleSaveKeys}
-              disabled={!groqKey && !deepseekKey}
+              disabled={!groqKey.trim() && !groqBackupKey.trim()}
               className="btn-primary flex items-center gap-2"
             >
               <Save className="w-4 h-4" />
               Save API Keys
             </button>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Test checks the entered key (or the saved key if the field is empty). Save API Keys stores new keys. The backup key is used if a request with the main key fails.
+            </p>
           </div>
         </div>
 
